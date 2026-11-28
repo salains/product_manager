@@ -407,7 +407,7 @@ onAuthStateChanged(auth,user=>{
     <div class="email-modal-card">
       <button onclick="closeEmailModal()" style="position:absolute;top:.9rem;right:.9rem;background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--muted);line-height:1;padding:0;width:auto">✕</button>
       <div class="email-modal-title">✉ Enviar Relatório por Email</div>
-      <div class="email-modal-sub">PDF gerado automaticamente, enviado como anexo de <strong>salains@gmail.com</strong></div>
+      <div class="email-modal-sub">PDF gerado automaticamente, enviado como anexo a partir da tua conta Gmail</div>
       <div style="margin-bottom:.9rem">
         <label class="email-modal-lbl" for="email-modal-to">Para</label>
         <input type="text" id="email-modal-to" placeholder="email1@exemplo.com, email2@exemplo.com">
@@ -1063,7 +1063,11 @@ async function idbLoad(){
 
 // ── Firebase Firestore (primary sync) ──
 let currentUser=null;
-const OWNER_EMAIL='salains@gmail.com';
+// Contas com acesso total (ver e editar). Todas partilham os mesmos dados em shared/refugio.
+// Ao adicionar uma conta aqui, adiciona-a também às regras do Firestore e do Storage.
+const FULL_ACCESS_EMAILS=['salains@gmail.com','pmorais20@gmail.com'];
+const OWNER_EMAIL=FULL_ACCESS_EMAILS[0];
+function hasFullAccess(user){return !!(user&&user.email&&FULL_ACCESS_EMAILS.includes(user.email.toLowerCase()));}
 let _accessLevel='owner'; // 'owner' | 'viewer'
 function toFirestoreData(){
   // guarda só URLs do Storage (sem base64) para não exceder limite do Firestore
@@ -1079,10 +1083,16 @@ async function save(){
   try{
     if(currentUser){
       const d=toFirestoreData();
-      const ref=window._fb.doc(window._fb.db,'users',currentUser.uid,'state','main');
-      await window._fb.setDoc(ref,d);
-      // espelho partilhado para viewers
-      try{await window._fb.setDoc(window._fb.doc(window._fb.db,'shared','refugio','state','main'),d);}catch(e){}
+      d._savedAt=new Date().toISOString();
+      // cópia principal partilhada (todas as contas com acesso total + convidados) + cópia pessoal de segurança
+      const [shared,personal]=await Promise.allSettled([
+        window._fb.setDoc(window._fb.doc(window._fb.db,'shared','refugio','state','main'),d),
+        window._fb.setDoc(window._fb.doc(window._fb.db,'users',currentUser.uid,'state','main'),d)
+      ]);
+      if(shared.status==='rejected'){
+        console.error('Erro ao guardar cópia partilhada (verifica as regras do Firestore):',shared.reason);
+        await idbSave();showSaved(false);return;
+      }
     }
     await idbSave(); // cache local (inclui base64)
     showSaved(true);
@@ -1092,17 +1102,26 @@ async function save(){
   }
 }
 async function initLoad(){
-  const isOwner=currentUser&&currentUser.email===OWNER_EMAIL;
+  const isOwner=hasFullAccess(currentUser);
   const inviteToken=getInviteToken();
   const isTokenViewer=!isOwner&&!!inviteToken;
   let loaded=false;
   let firestoreHasData=false;
   if(currentUser||isTokenViewer){
     try{
-      const fsRef=isOwner
-        ?window._fb.doc(window._fb.db,'users',currentUser.uid,'state','main')
-        :window._fb.doc(window._fb.db,'shared','refugio','state','main');
-      const snap=await window._fb.getDoc(fsRef);
+      let snap=await window._fb.getDoc(window._fb.doc(window._fb.db,'shared','refugio','state','main'));
+      if(isOwner){
+        // usa a cópia mais recente entre a partilhada e a pessoal
+        // (cópias antigas sem data: a pessoal era a principal, por isso tem prioridade)
+        try{
+          const mine=await window._fb.getDoc(window._fb.doc(window._fb.db,'users',currentUser.uid,'state','main'));
+          if(mine.exists()){
+            const tShared=snap.exists()?(snap.data()._savedAt||''):'';
+            const tMine=mine.data()._savedAt||'';
+            if(!snap.exists()||!tShared||tMine>tShared)snap=mine;
+          }
+        }catch(e){console.warn('Cópia pessoal:',e);}
+      }
       if(snap.exists()){
         S={...S,...snap.data()};loaded=true;firestoreHasData=true;
         if(!isOwner){
@@ -2305,7 +2324,7 @@ async function doSendEmail(){
     st.textContent='A enviar email…';
     const v=(S.visitas||[]).find(x=>x.id===id);
     const filename=`visita_seg_${v.num||v.id}_${v.data}.pdf`;
-    const raw=buildMimeEmail(to,'salains@gmail.com',subject,body,pdfB64,filename);
+    const raw=buildMimeEmail(to,(currentUser&&currentUser.email)||OWNER_EMAIL,subject,body,pdfB64,filename);
 
     // 4. Send via Gmail API
     const resp=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{
@@ -2675,7 +2694,7 @@ async function sendInvite(){
     // Envia email via Gmail
     const subject='Convite de acesso — Projecto Refúgio';
     const body=`Olá ${label},\n\nForam-te concedidas permissões para visualizar o Projecto Refúgio (Rua dos Casanhos, Fátima).\n\nClica no link abaixo para aceder:\n${link}\n\nEste convite é válido por 15 dias. O acesso é em modo leitura — os valores financeiros estão protegidos.\n\n—\nProjecto Refúgio`;
-    const raw=buildMimeEmailSimple(email,'salains@gmail.com',subject,body);
+    const raw=buildMimeEmailSimple(email,(currentUser&&currentUser.email)||OWNER_EMAIL,subject,body);
     const resp=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{
       method:'POST',
       headers:{'Authorization':'Bearer '+window._fb.gmailToken,'Content-Type':'application/json'},
