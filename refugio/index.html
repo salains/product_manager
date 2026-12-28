@@ -253,6 +253,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   .fab{display:flex}
   /* hide desktop-only cols in tables */
   .hide-m{display:none!important}
+  .desktop-only{display:none!important}
   /* stacked grids */
   .fg2{grid-template-columns:1fr}
   /* tables scroll */
@@ -309,10 +310,18 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .ev-upload input{display:none}
 
 /* LIGHTBOX */
-#lb{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:9000;align-items:center;justify-content:center}
+#lb{display:none;position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:9000;align-items:center;justify-content:center;user-select:none}
 #lb.open{display:flex}
-#lb img,#lb video{max-width:95vw;max-height:90vh;border-radius:8px;object-fit:contain}
-#lb-close{position:absolute;top:1rem;right:1rem;color:#fff;background:none;border:none;font-size:1.8rem;cursor:pointer;line-height:1}
+#lb-content{position:relative;display:flex;align-items:center;justify-content:center;max-width:98vw;max-height:92vh;touch-action:none}
+#lb-content img{max-width:95vw;max-height:88vh;border-radius:6px;object-fit:contain;display:block;transform-origin:center;touch-action:none;user-select:none;-webkit-user-drag:none}
+#lb-content video{max-width:95vw;max-height:88vh;border-radius:6px}
+#lb-close{position:fixed;top:.8rem;right:.8rem;color:#fff;background:rgba(0,0,0,.55);border:none;font-size:1.3rem;cursor:pointer;width:2.2rem;height:2.2rem;border-radius:50%;display:flex;align-items:center;justify-content:center;z-index:10;line-height:1}
+#lb-prev,#lb-next{position:fixed;top:50%;transform:translateY(-50%);color:#fff;background:rgba(0,0,0,.45);border:none;font-size:1.8rem;cursor:pointer;width:2.6rem;height:2.6rem;border-radius:50%;display:flex;align-items:center;justify-content:center;z-index:10;transition:background .15s;line-height:1}
+#lb-prev{left:.5rem}#lb-next{right:.5rem}
+#lb-prev:hover,#lb-next:hover{background:rgba(0,0,0,.75)}
+#lb-prev[hidden],#lb-next[hidden]{display:none!important}
+#lb-counter{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.65);font-size:.72rem;font-family:'Lato',sans-serif;pointer-events:none;white-space:nowrap}
+#lb-zoom-hint{position:fixed;bottom:2.5rem;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.45);font-size:.62rem;font-family:'Lato',sans-serif;pointer-events:none;white-space:nowrap}
 
 /* ── SEGURANÇA ── */
 .sna-group{display:flex;gap:3px}
@@ -397,8 +406,13 @@ onAuthStateChanged(auth,user=>{
 <body>
 
 <!-- LIGHTBOX -->
-<div id="lb" onclick="closeLb()">
+<div id="lb">
   <button id="lb-close" onclick="closeLb()">✕</button>
+  <button id="lb-prev" onclick="lbNav(-1)">&#8249;</button>
+  <button id="lb-next" onclick="lbNav(1)">&#8250;</button>
+  <div id="lb-content"></div>
+  <div id="lb-counter"></div>
+  <div id="lb-zoom-hint"></div>
 </div>
 
 <!-- EMAIL MODAL -->
@@ -407,7 +421,7 @@ onAuthStateChanged(auth,user=>{
     <div class="email-modal-card">
       <button onclick="closeEmailModal()" style="position:absolute;top:.9rem;right:.9rem;background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--muted);line-height:1;padding:0;width:auto">✕</button>
       <div class="email-modal-title">✉ Enviar Relatório por Email</div>
-      <div class="email-modal-sub">PDF gerado automaticamente, enviado como anexo a partir da tua conta Gmail</div>
+      <div class="email-modal-sub">PDF gerado automaticamente, enviado como anexo de <strong>salains@gmail.com</strong></div>
       <div style="margin-bottom:.9rem">
         <label class="email-modal-lbl" for="email-modal-to">Para</label>
         <input type="text" id="email-modal-to" placeholder="email1@exemplo.com, email2@exemplo.com">
@@ -639,8 +653,12 @@ onAuthStateChanged(auth,user=>{
 
 <!-- ===== DIÁRIO ===== -->
 <div id="tab-diario" class="tab">
-  <div class="panel">
-    <div class="st" style="margin-bottom:.9rem">Registar Dia de Obra</div>
+  <button class="btn full-w desktop-only" id="diario-add-btn" onclick="toggleDiarioForm(true)" style="margin-bottom:1rem">+ Adicionar registo</button>
+  <div class="panel" id="diario-form-panel" style="display:none">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.9rem">
+      <div class="st" style="margin:0">Registar Dia de Obra</div>
+      <button onclick="toggleDiarioForm(false)" style="background:none;border:none;cursor:pointer;font-size:1.1rem;color:var(--muted);line-height:1;padding:0 2px">✕</button>
+    </div>
     <div class="fg2">
       <div class="fg"><label>Data</label><input type="date" id="l-data"></div>
       <div class="fg"><label>Duração</label>
@@ -778,6 +796,32 @@ onAuthStateChanged(auth,user=>{
 <!-- ===== FINANCEIRO ===== -->
 <div id="tab-financeiro" class="tab">
   <div class="info">Capítulos marcam-se <strong>Em curso</strong> ao registar no diário. Marca <strong>Concluído</strong> quando o trabalho terminar.</div>
+
+  <!-- Card resumo de progresso orçamental -->
+  <div id="fin-summary" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem 1.1rem;margin-bottom:1.2rem">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.7rem">
+      <div style="font-weight:800;font-size:.88rem">Progresso Orçamental</div>
+      <div id="fin-pct-badge" style="font-size:1.15rem;font-weight:900;color:var(--accent);font-family:'Lato',sans-serif">0%</div>
+    </div>
+    <div style="background:var(--surface2);border-radius:6px;height:10px;overflow:hidden;margin-bottom:.75rem">
+      <div id="fin-bar" style="height:100%;background:var(--green);border-radius:6px;width:0%;transition:width .4s"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.6rem;text-align:center">
+      <div style="background:var(--surface2);border-radius:8px;padding:.5rem .4rem">
+        <div style="font-size:.6rem;color:var(--muted);text-transform:uppercase;font-weight:700;margin-bottom:2px">Concluído</div>
+        <div id="fin-done-val" style="font-weight:800;font-size:.88rem;color:var(--green);font-family:'Lato',sans-serif">0 €</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:8px;padding:.5rem .4rem">
+        <div style="font-size:.6rem;color:var(--muted);text-transform:uppercase;font-weight:700;margin-bottom:2px">Em curso</div>
+        <div id="fin-partial-val" style="font-weight:800;font-size:.88rem;color:var(--accent);font-family:'Lato',sans-serif">0 €</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:8px;padding:.5rem .4rem">
+        <div style="font-size:.6rem;color:var(--muted);text-transform:uppercase;font-weight:700;margin-bottom:2px">Total Orç.</div>
+        <div id="fin-total-val" style="font-weight:800;font-size:.88rem;font-family:'Lato',sans-serif">0 €</div>
+      </div>
+    </div>
+  </div>
+
   <div class="st">Casa 1 — Fase 1</div>
   <div class="tbl-wrap" style="margin-bottom:1.5rem"><table class="tbl" id="tbl-c1"></table></div>
   <div class="st">Casa 2 — Fase 2</div>
@@ -1063,11 +1107,7 @@ async function idbLoad(){
 
 // ── Firebase Firestore (primary sync) ──
 let currentUser=null;
-// Contas com acesso total (ver e editar). Todas partilham os mesmos dados em shared/refugio.
-// Ao adicionar uma conta aqui, adiciona-a também às regras do Firestore e do Storage.
-const FULL_ACCESS_EMAILS=['salains@gmail.com','pmorais20@gmail.com'];
-const OWNER_EMAIL=FULL_ACCESS_EMAILS[0];
-function hasFullAccess(user){return !!(user&&user.email&&FULL_ACCESS_EMAILS.includes(user.email.toLowerCase()));}
+const OWNER_EMAIL='salains@gmail.com';
 let _accessLevel='owner'; // 'owner' | 'viewer'
 function toFirestoreData(){
   // guarda só URLs do Storage (sem base64) para não exceder limite do Firestore
@@ -1083,16 +1123,10 @@ async function save(){
   try{
     if(currentUser){
       const d=toFirestoreData();
-      d._savedAt=new Date().toISOString();
-      // cópia principal partilhada (todas as contas com acesso total + convidados) + cópia pessoal de segurança
-      const [shared,personal]=await Promise.allSettled([
-        window._fb.setDoc(window._fb.doc(window._fb.db,'shared','refugio','state','main'),d),
-        window._fb.setDoc(window._fb.doc(window._fb.db,'users',currentUser.uid,'state','main'),d)
-      ]);
-      if(shared.status==='rejected'){
-        console.error('Erro ao guardar cópia partilhada (verifica as regras do Firestore):',shared.reason);
-        await idbSave();showSaved(false);return;
-      }
+      const ref=window._fb.doc(window._fb.db,'users',currentUser.uid,'state','main');
+      await window._fb.setDoc(ref,d);
+      // espelho partilhado para viewers
+      try{await window._fb.setDoc(window._fb.doc(window._fb.db,'shared','refugio','state','main'),d);}catch(e){}
     }
     await idbSave(); // cache local (inclui base64)
     showSaved(true);
@@ -1102,26 +1136,17 @@ async function save(){
   }
 }
 async function initLoad(){
-  const isOwner=hasFullAccess(currentUser);
+  const isOwner=currentUser&&currentUser.email===OWNER_EMAIL;
   const inviteToken=getInviteToken();
   const isTokenViewer=!isOwner&&!!inviteToken;
   let loaded=false;
   let firestoreHasData=false;
   if(currentUser||isTokenViewer){
     try{
-      let snap=await window._fb.getDoc(window._fb.doc(window._fb.db,'shared','refugio','state','main'));
-      if(isOwner){
-        // usa a cópia mais recente entre a partilhada e a pessoal
-        // (cópias antigas sem data: a pessoal era a principal, por isso tem prioridade)
-        try{
-          const mine=await window._fb.getDoc(window._fb.doc(window._fb.db,'users',currentUser.uid,'state','main'));
-          if(mine.exists()){
-            const tShared=snap.exists()?(snap.data()._savedAt||''):'';
-            const tMine=mine.data()._savedAt||'';
-            if(!snap.exists()||!tShared||tMine>tShared)snap=mine;
-          }
-        }catch(e){console.warn('Cópia pessoal:',e);}
-      }
+      const fsRef=isOwner
+        ?window._fb.doc(window._fb.db,'users',currentUser.uid,'state','main')
+        :window._fb.doc(window._fb.db,'shared','refugio','state','main');
+      const snap=await window._fb.getDoc(fsRef);
       if(snap.exists()){
         S={...S,...snap.data()};loaded=true;firestoreHasData=true;
         if(!isOwner){
@@ -1376,6 +1401,19 @@ function updateDash(){
 }
 
 // ===== DIARY =====
+function toggleDiarioForm(open){
+  const panel=document.getElementById('diario-form-panel');
+  const btn=document.getElementById('diario-add-btn');
+  if(open){
+    panel.style.display='block';
+    btn.style.display='none';
+    const d=document.getElementById('l-data');
+    if(!d.value)d.value=new Date().toISOString().slice(0,10);
+  }else{
+    panel.style.display='none';
+    btn.style.display='';
+  }
+}
 function addLog(){
   const data=document.getElementById('l-data').value,desc=document.getElementById('l-desc').value.trim();
   if(!data||!desc){alert('Preenche a data e a descrição.');return}
@@ -1389,6 +1427,7 @@ function addLog(){
   save();renderLogs();updateDash();
   ['l-workers','l-emp','l-desc','l-tags'].forEach(i=>document.getElementById(i).value='');
   resetMsel('msel-lcap');clearPending('l');
+  toggleDiarioForm(false);
 }
 function delLog(id){S.logs=S.logs.filter(l=>l.id!==id);save();renderLogs();updateDash()}
 function renderLogs(){
@@ -1621,7 +1660,33 @@ function renderPayments(){
 
 // ===== FINANCEIRO =====
 function toggleDone(id){S.done[id]=S.done[id]==='done'?null:'done';save();renderFin();updateDash()}
-function renderFin(){const m=mentioned();renderFinTable('tbl-c1',S.c1,m);renderFinTable('tbl-c2',S.c2,m)}
+function renderFin(){
+  const m=mentioned();
+  renderFinTable('tbl-c1',S.c1,m);
+  renderFinTable('tbl-c2',S.c2,m);
+  // Actualiza card resumo
+  const allItems=[...S.c1,...S.c2];
+  const total=allItems.reduce((a,i)=>a+i.val,0);
+  const doneVal=allItems.filter(i=>S.done[i.id]==='done').reduce((a,i)=>a+i.val,0);
+  const partialVal=allItems.filter(i=>S.done[i.id]==='partial'||(!S.done[i.id]&&m.has(i.id))).reduce((a,i)=>a+i.val,0);
+  const pctDone=total?Math.min(100,doneVal/total*100):0;
+  const pctAll=total?Math.min(100,(doneVal+partialVal)/total*100):0;
+  const bar=document.getElementById('fin-bar');
+  if(bar){
+    bar.style.width=pctDone.toFixed(1)+'%';
+    // adiciona segundo segmento "em curso" com gradiente visual
+    bar.style.background=partialVal>0
+      ?`linear-gradient(to right,var(--green) ${pctDone.toFixed(1)}%,var(--accent) ${pctDone.toFixed(1)}% ${pctAll.toFixed(1)}%,var(--surface2) ${pctAll.toFixed(1)}%)`
+      :'var(--green)';
+    bar.style.width='100%';
+    bar.style.borderRadius='6px';
+  }
+  const setEl=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+  setEl('fin-pct-badge',pctDone.toFixed(1)+'%');
+  setEl('fin-done-val',fmt(doneVal));
+  setEl('fin-partial-val',fmt(partialVal));
+  setEl('fin-total-val',fmt(total));
+}
 function renderFinTable(tid,items,m){
   const el=document.getElementById(tid);if(!el)return;
   const total=items.reduce((a,i)=>a+i.val,0),doneT=items.filter(i=>S.done[i.id]==='done').reduce((a,i)=>a+i.val,0);
@@ -2324,7 +2389,7 @@ async function doSendEmail(){
     st.textContent='A enviar email…';
     const v=(S.visitas||[]).find(x=>x.id===id);
     const filename=`visita_seg_${v.num||v.id}_${v.data}.pdf`;
-    const raw=buildMimeEmail(to,(currentUser&&currentUser.email)||OWNER_EMAIL,subject,body,pdfB64,filename);
+    const raw=buildMimeEmail(to,'salains@gmail.com',subject,body,pdfB64,filename);
 
     // 4. Send via Gmail API
     const resp=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{
@@ -2408,7 +2473,7 @@ function compressImage(file){
   return new Promise(res=>{
     const img=new Image(),url=URL.createObjectURL(file);
     img.onload=()=>{
-      const MAX=1200,q=0.72;
+      const MAX=2400,q=0.95;
       let w=img.width,h=img.height;
       if(w>MAX){h=Math.round(h*MAX/w);w=MAX;}
       const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -2463,10 +2528,15 @@ function renderEvPreview(ctx){
       ${f.type==='image'?`<img src="${f.data}" onclick="openLb('${f.type}','${f.data.substring(0,30)+'...'}')" loading="lazy">`:`<video src="${f.data}" muted playsinline></video>`}
       <button class="ev-thumb-del" onclick="removeEv('${ctx}','${f.id}')">✕</button>
     </div>`).join('');
-  // Fix onclick for lightbox (data URLs can't be inlined safely)
+  // Fix onclick for lightbox — passa galeria completa para navegação
   el.querySelectorAll('.ev-thumb').forEach((th,i)=>{
     const f=pendingEv[ctx][i];
-    th.querySelector('img,video')&&(th.querySelector('img,video').onclick=()=>openLb(f.type,f.data));
+    if(!th.querySelector('img,video'))return;
+    th.querySelector('img,video').onclick=()=>{
+      const imgs=pendingEv[ctx].filter(x=>x.type==='image');
+      const imgIdx=imgs.findIndex(x=>x.id===f.id);
+      openLb(f.type,f.data,imgs.map(x=>({type:x.type,src:x.data})),imgIdx>=0?imgIdx:0);
+    };
   });
 }
 function removeEv(ctx,id){
@@ -2493,8 +2563,19 @@ function renderEvGridFixed(evidencias,container){
         ?`<img src="${evSrc(f)||''}" data-evi="${i}" loading="lazy"${evSrc(f)?'':' style="display:none"'}>`
         :`<video src="${evSrc(f)}" data-evi="${i}" muted playsinline></video>`}
     </div>`).join('');
+  // Helper: constrói galeria a partir dos thumbs actuais do container (lê img.src no momento do click)
+  const buildGallery=()=>[...container.querySelectorAll('.ev-thumb')].map(t=>{
+    const m=t.querySelector('img,video');
+    return m?{type:m.tagName==='VIDEO'?'video':'image',src:m.src||''}:null;
+  }).filter(x=>x&&x.src);
   container.querySelectorAll('.ev-thumb').forEach((th,i)=>{
-    th.onclick=()=>{const s=evSrc(valid[i]);if(s)openLb(valid[i].type,s);};
+    th.onclick=()=>{
+      const gallery=buildGallery();
+      // índice real baseado na posição no container (pode diferir de i se alguns foram filtrados)
+      const imgEl=th.querySelector('img,video');
+      const gIdx=gallery.findIndex(g=>g.src===(imgEl?.src||''));
+      const s=evSrc(valid[i]);if(s||imgEl?.src)openLb(valid[i].type,imgEl?.src||s,gallery,gIdx>=0?gIdx:0);
+    };
   });
   // Para imagens sem URL ou com URL inválido, tenta obter URL fresco via Firebase SDK (apenas owner autenticado)
   if(currentUser&&_accessLevel==='owner'&&window._fb&&window._fb.storage){
@@ -2508,7 +2589,6 @@ function renderEvGridFixed(evidencias,container){
           const blob=await window._fb.getBlob(sRef);
           const blobUrl=URL.createObjectURL(blob);
           img.src=blobUrl;img.style.display='';
-          img.closest('.ev-thumb').onclick=()=>openLb(f.type,blobUrl);
         }catch(e){
           console.warn('[Refúgio] Storage:',e.code,f.path);
           if(e.code==='storage/quota-exceeded'){
@@ -2525,17 +2605,121 @@ function renderEvGridFixed(evidencias,container){
   }
 }
 
-function openLb(type,data){
-  const lb=document.getElementById('lb');
-  lb.querySelectorAll('img,video').forEach(e=>e.remove());
-  const el=document.createElement(type==='image'?'img':'video');
-  el.src=data;if(type==='video'){el.controls=true;el.autoplay=true;}
-  lb.appendChild(el);lb.classList.add('open');
+// ── Lightbox com galeria, swipe e pinch-zoom ──
+let _lbGallery=[],_lbIdx=0;
+function openLb(type,src,gallery,idx){
+  _lbGallery=gallery&&gallery.length?gallery:[{type:type||'image',src}];
+  _lbIdx=idx!=null?idx:0;
+  document.getElementById('lb').classList.add('open');
+  _lbRender();
+  document.addEventListener('keydown',_lbKey);
+}
+function _lbRender(){
+  const item=_lbGallery[_lbIdx]||{};
+  const src=item.src||item;
+  const type=item.type||'image';
+  _lbCurImg=null;
+  window._lbZoomReset&&window._lbZoomReset();
+  const content=document.getElementById('lb-content');
+  content.innerHTML='';
+  if(type==='video'){
+    const v=document.createElement('video');
+    v.src=src;v.controls=true;v.autoplay=true;v.style.cssText='max-width:95vw;max-height:88vh;border-radius:6px';
+    content.appendChild(v);
+  }else{
+    const img=document.createElement('img');
+    img.src=src;
+    _lbZoom(img);
+    content.appendChild(img);
+  }
+  const n=_lbGallery.length;
+  document.getElementById('lb-prev').hidden=_lbIdx===0;
+  document.getElementById('lb-next').hidden=_lbIdx===n-1;
+  document.getElementById('lb-counter').textContent=n>1?`${_lbIdx+1} / ${n}`:'';
+  document.getElementById('lb-zoom-hint').textContent=n>1&&type==='image'?'desliza para navegar · pinça para zoom':'';
+}
+function lbNav(d){
+  const n=_lbIdx+d;
+  if(n<0||n>=_lbGallery.length)return;
+  _lbIdx=n;_lbRender();
 }
 function closeLb(){
-  const lb=document.getElementById('lb');
-  lb.classList.remove('open');
-  lb.querySelectorAll('video').forEach(v=>v.pause());
+  document.getElementById('lb').classList.remove('open');
+  document.getElementById('lb-content').querySelectorAll('video').forEach(v=>v.pause());
+  document.removeEventListener('keydown',_lbKey);
+  _lbGallery=[];
+}
+function _lbKey(e){
+  if(e.key==='ArrowRight')lbNav(1);
+  else if(e.key==='ArrowLeft')lbNav(-1);
+  else if(e.key==='Escape')closeLb();
+}
+// Clique no fundo fecha
+document.getElementById('lb').addEventListener('click',e=>{if(e.target.id==='lb')closeLb();});
+// Touch zoom/swipe — registado uma vez, usa _lbCurImg para a imagem activa
+let _lbCurImg=null;
+(()=>{
+  let scale=1,lastScale=1,pinchDist0=0;
+  let swipeX0=0,swipeY0=0,swipeT=0,lastTap=0;
+  let ox=50,oy=50;
+  const apply=(smooth)=>{
+    if(!_lbCurImg)return;
+    _lbCurImg.style.transition=smooth?'transform .2s':'none';
+    _lbCurImg.style.transform=`scale(${scale})`;
+    _lbCurImg.style.transformOrigin=`${ox}% ${oy}%`;
+  };
+  const reset=()=>{scale=1;ox=50;oy=50;apply(true);};
+  // reset estado quando muda imagem
+  window._lbZoomReset=()=>{scale=1;ox=50;oy=50;lastTap=0;if(_lbCurImg){_lbCurImg.style.transition='none';_lbCurImg.style.transform='';_lbCurImg.style.transformOrigin='';}};
+  const wrap=document.getElementById('lb-content');
+  wrap.addEventListener('touchstart',e=>{
+    if(!_lbCurImg)return;
+    if(e.touches.length===2){
+      e.preventDefault();
+      pinchDist0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+      lastScale=scale;
+      const r=_lbCurImg.getBoundingClientRect();
+      ox=((e.touches[0].clientX+e.touches[1].clientX)/2-r.left)/r.width*100;
+      oy=((e.touches[0].clientY+e.touches[1].clientY)/2-r.top)/r.height*100;
+    }else if(e.touches.length===1){
+      swipeX0=e.touches[0].clientX;swipeY0=e.touches[0].clientY;swipeT=Date.now();
+    }
+  },{passive:false});
+  wrap.addEventListener('touchmove',e=>{
+    if(!_lbCurImg||e.touches.length!==2)return;
+    e.preventDefault();
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    scale=Math.max(1,Math.min(6,lastScale*(d/pinchDist0)));
+    apply(false);
+  },{passive:false});
+  wrap.addEventListener('touchend',e=>{
+    if(!_lbCurImg)return;
+    if(scale<1.05)reset();
+    if(e.changedTouches.length===1&&e.touches.length===0){
+      const dx=e.changedTouches[0].clientX-swipeX0;
+      const dy=e.changedTouches[0].clientY-swipeY0;
+      const dt=Date.now()-swipeT;
+      const now=Date.now();
+      if(now-lastTap<300&&Math.abs(dx)<25&&Math.abs(dy)<25){
+        if(scale>1){reset();}else{
+          const r=_lbCurImg.getBoundingClientRect();
+          ox=(e.changedTouches[0].clientX-r.left)/r.width*100;
+          oy=(e.changedTouches[0].clientY-r.top)/r.height*100;
+          scale=3;apply(true);
+        }
+        lastTap=0;return;
+      }
+      lastTap=now;
+      if(scale<=1.05&&Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5&&dt<380){
+        lbNav(dx<0?1:-1);
+      }
+    }
+  });
+})();
+function _lbZoom(img){
+  img.draggable=false;
+  _lbCurImg=img;
+  window._lbZoomReset&&window._lbZoomReset();
 }
 
 // ===== AGENDA =====
@@ -2694,7 +2878,7 @@ async function sendInvite(){
     // Envia email via Gmail
     const subject='Convite de acesso — Projecto Refúgio';
     const body=`Olá ${label},\n\nForam-te concedidas permissões para visualizar o Projecto Refúgio (Rua dos Casanhos, Fátima).\n\nClica no link abaixo para aceder:\n${link}\n\nEste convite é válido por 15 dias. O acesso é em modo leitura — os valores financeiros estão protegidos.\n\n—\nProjecto Refúgio`;
-    const raw=buildMimeEmailSimple(email,(currentUser&&currentUser.email)||OWNER_EMAIL,subject,body);
+    const raw=buildMimeEmailSimple(email,'salains@gmail.com',subject,body);
     const resp=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{
       method:'POST',
       headers:{'Authorization':'Bearer '+window._fb.gmailToken,'Content-Type':'application/json'},
