@@ -374,6 +374,29 @@ body.viewer-mode .nav-hide-viewer{display:none!important}
 body.viewer-mode .fab{display:none!important}
 /* Access management modal */
 .access-modal-row{display:flex;align-items:center;justify-content:space-between;padding:.45rem .6rem;background:var(--surface2);border-radius:6px;margin-bottom:.35rem;font-size:.8rem}
+
+/* ===== PROJECTOS & PORMENORES ===== */
+body.viewer-mode .pj-edit{display:none!important}
+.pj-seg{display:flex;gap:.4rem;margin-bottom:1rem;background:var(--surface2);padding:4px;border-radius:10px}
+.pj-seg button{flex:1;background:none;border:none;border-radius:7px;padding:.55rem .5rem;font-family:'Lato',sans-serif;font-size:.8rem;font-weight:700;color:var(--muted);cursor:pointer}
+.pj-seg button.active{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.pj-toolbar{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:.9rem}
+.pj-toolbar select,.pj-toolbar input{flex:1;min-width:140px}
+.pj-group{margin-bottom:1.1rem}
+.pj-group-h{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:.82rem;margin:0 0 .5rem}
+.pj-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.85rem .95rem;margin-bottom:.6rem;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.pj-card-top{display:flex;justify-content:space-between;gap:.6rem;align-items:flex-start}
+.pj-title{font-weight:800;font-size:.9rem;line-height:1.3}
+.pj-meta{font-size:.72rem;color:var(--muted);margin-top:.25rem;line-height:1.45}
+.pj-text{font-size:.78rem;margin-top:.45rem;line-height:1.45;white-space:pre-wrap}
+.pj-label{font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:.55rem}
+.pj-badge{display:inline-block;font-size:.6rem;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap;border:1px solid transparent}
+.pj-st-elab{background:var(--surface2);color:var(--muted);border-color:var(--border)}
+.pj-st-entregue{background:var(--light-blue);color:var(--blue)}
+.pj-st-revisao{background:var(--light);color:var(--accent)}
+.pj-st-aprovado{background:#e6f4f1;color:var(--green)}
+.pj-st-telas{background:#e8f5e4;color:#3f7d2a}
+.pj-summary{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1rem}
 </style>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
@@ -504,6 +527,7 @@ onAuthStateChanged(auth,user=>{
   <button onclick="showTab('agenda',this)">Agenda</button>
   <button onclick="showTab('seg',this)">Segurança</button>
   <button onclick="showTab('planeamento',this)">Planeamento</button>
+  <button onclick="showTab('projectos',this)">Projectos</button>
 </nav>
 
 <!-- DRAWER OVERLAY -->
@@ -529,6 +553,7 @@ onAuthStateChanged(auth,user=>{
     <div class="drawer-sep"></div>
     <button class="drawer-item" data-drawer-tab="seg" onclick="drawerNav('seg')"><span class="d-ico">🦺</span>Segurança em Obra</button>
     <button class="drawer-item" data-drawer-tab="planeamento" onclick="drawerNav('planeamento')"><span class="d-ico">📅</span>Planeamento</button>
+    <button class="drawer-item" data-drawer-tab="projectos" onclick="drawerNav('projectos')"><span class="d-ico">📐</span>Projectos e Pormenores</button>
   </nav>
   <div class="drawer-foot">
     <div class="drawer-foot-user" id="drawer-user-name"></div>
@@ -1038,6 +1063,79 @@ onAuthStateChanged(auth,user=>{
 </div>
 
 <!-- ===== PLANEAMENTO ===== -->
+<!-- ===== PROJECTOS & PORMENORES ===== -->
+<div id="tab-projectos" class="tab">
+  <div class="pj-seg">
+    <button id="pj-seg-proj" class="active" onclick="pjSetView('proj')">📐 Projectos</button>
+    <button id="pj-seg-porm" onclick="pjSetView('porm')">🧱 Pormenores construtivos</button>
+  </div>
+
+  <!-- PROJECTOS -->
+  <div id="pj-view-proj">
+    <button class="btn full-w pj-edit" id="pj-add-btn" onclick="pjShowForm('pj',true)" style="margin-bottom:1rem">+ Novo projecto</button>
+    <div class="panel pj-edit" id="pj-form-panel" style="display:none">
+      <div class="st" style="margin-bottom:.9rem" id="pj-form-title">Novo Projecto</div>
+      <input type="hidden" id="pj-id">
+      <div class="fg2">
+        <div class="fg"><label>Especialidade</label><select id="pj-esp"></select></div>
+        <div class="fg"><label>Estado</label><select id="pj-estado"></select></div>
+        <div class="fg full"><label>Título / Descrição</label><input type="text" id="pj-titulo" placeholder="ex: Projecto de Arquitectura — Licenciamento"></div>
+        <div class="fg"><label>Versão / Revisão</label><input type="text" id="pj-versao" placeholder="ex: Rev. 02"></div>
+        <div class="fg"><label>Data</label><input type="date" id="pj-data"></div>
+        <div class="fg"><label>Autor / Técnico</label><input type="text" id="pj-autor" placeholder="ex: Arq. Nome Apelido"></div>
+        <div class="fg"><label>Link do ficheiro (Google Drive)</label><input type="url" id="pj-link" placeholder="https://drive.google.com/..."></div>
+        <div class="fg full"><label>Notas</label><textarea id="pj-notas" placeholder="Observações, pendentes, entidade que aprovou..."></textarea></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="pj-save-btn" onclick="saveProjecto()">+ Adicionar Projecto</button>
+        <button class="btn btn-ghost" onclick="resetProjectoForm()">Cancelar</button>
+      </div>
+    </div>
+    <div class="pj-summary" id="pj-summary"></div>
+    <div class="pj-toolbar">
+      <select id="pj-filter-esp" onchange="renderProjectos()"></select>
+      <select id="pj-filter-estado" onchange="renderProjectos()"></select>
+    </div>
+    <div id="pj-list"></div>
+  </div>
+
+  <!-- PORMENORES -->
+  <div id="pj-view-porm" style="display:none">
+    <button class="btn full-w pj-edit" id="pm-add-btn" onclick="pjShowForm('pm',true)" style="margin-bottom:1rem">+ Novo pormenor</button>
+    <div class="panel pj-edit" id="pm-form-panel" style="display:none">
+      <div class="st" style="margin-bottom:.9rem" id="pm-form-title">Novo Pormenor Construtivo</div>
+      <input type="hidden" id="pm-id">
+      <div class="fg2">
+        <div class="fg full"><label>Título</label><input type="text" id="pm-titulo" placeholder="ex: Remate da platibanda com a cobertura"></div>
+        <div class="fg"><label>Local na obra</label><input type="text" id="pm-local" placeholder="ex: Cobertura — alçado Norte"></div>
+        <div class="fg"><label>Especialidade</label><select id="pm-esp"></select></div>
+        <div class="fg"><label>Tarefa do planeamento (opcional)</label><select id="pm-plan"></select></div>
+        <div class="fg"><label>Link do desenho (Google Drive)</label><input type="url" id="pm-link" placeholder="https://drive.google.com/..."></div>
+        <div class="fg full"><label>Descrição / solução construtiva</label><textarea id="pm-desc" placeholder="Camadas, sequência de execução, cuidados..."></textarea></div>
+        <div class="fg full"><label>Materiais e especificações</label><textarea id="pm-mat" placeholder="ex: Membrana EPDM 1,5 mm; rufo em zinco 0,8 mm; XPS 60 mm..."></textarea></div>
+        <div class="fg full"><label>Notas de obra</label><textarea id="pm-notas" placeholder="O que foi decidido em obra, alterações, responsáveis..."></textarea></div>
+        <div class="fg full">
+          <label>Fotos / desenhos (opcional)</label>
+          <div class="ev-upload" onclick="document.getElementById('pm-ev-inp').click()">
+            <input type="file" id="pm-ev-inp" accept="image/*" multiple onchange="handleEvFiles(this.files,'pm')">
+            📎 Adicionar fotos ou imagens de desenhos
+          </div>
+          <div id="pm-ev-prev" class="ev-grid"></div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="pm-save-btn" onclick="savePormenor()">+ Adicionar Pormenor</button>
+        <button class="btn btn-ghost" onclick="resetPormenorForm()">Cancelar</button>
+      </div>
+    </div>
+    <div class="pj-toolbar">
+      <input type="search" id="pm-search" placeholder="🔍 Procurar (título, local, materiais...)" oninput="renderPormenores()">
+      <select id="pm-filter-esp" onchange="renderPormenores()"></select>
+    </div>
+    <div id="pm-list"></div>
+  </div>
+</div>
+
 <div id="tab-planeamento" class="tab">
   <div class="grid" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:1.2rem">
     <div class="card"><div class="cl">Início Obra</div><div class="cv" id="plan-stat-inicio" style="font-size:.9rem">—</div></div>
@@ -1119,6 +1217,7 @@ function toFirestoreData(){
   const cleanEv=list=>(list||[]).map(f=>({id:f.id,type:f.type,name:f.name,url:f.url||'',path:f.path||''}));
   d.logs=d.logs.map(l=>({...l,evidencias:cleanEv(l.evidencias)}));
   d.eventos=(d.eventos||[]).map(ev=>({...ev,evidencias:cleanEv(ev.evidencias)}));
+  d.pormenores=(d.pormenores||[]).map(pm=>({...pm,evidencias:cleanEv(pm.evidencias)}));
   d.payments=(d.payments||[]).map(p=>{const{faturaData,...rest}=p;return rest;});
   return d;
 }
@@ -1232,6 +1331,8 @@ async function initLoad(){
   }
   if(!S.eventos)S.eventos=[];
   if(!S.visitas)S.visitas=[];
+  if(!S.projectos)S.projectos=[];
+  if(!S.pormenores)S.pormenores=[];
   if(!S.emails_seg)S.emails_seg='';
   if(!S.c1||!S.c1.length)S.c1=J(DEF_C1);
   if(!S.c2||!S.c2.length)S.c2=J(DEF_C2);
@@ -1285,6 +1386,7 @@ function showTab(id,btn){
   if(id==='agenda')renderEventos();
   if(id==='seg'){initSegTab();}
   if(id==='planeamento'){initPlaneamento();}
+  if(id==='projectos'){initProjectos();}
 }
 
 // ===== FAB / MODAL =====
@@ -2486,7 +2588,7 @@ function initSegTab(){
 }
 
 // ===== EVIDÊNCIAS =====
-const pendingEv={l:[],m:[],e:[],seg:[]};
+const pendingEv={l:[],m:[],e:[],seg:[],pm:[]};
 
 function compressImage(file){
   return new Promise(res=>{
@@ -2536,15 +2638,15 @@ async function handleEvFiles(files,ctx){
   }
   renderEvPreview(ctx);
   // reset input so same file can be re-added
-  const inp=document.getElementById(ctx==='l'?'l-ev-inp':ctx==='m'?'m-ev-inp':'ev-ev-inp');
+  const inp=document.getElementById(ctx==='pm'?'pm-ev-inp':ctx==='l'?'l-ev-inp':ctx==='m'?'m-ev-inp':'ev-ev-inp');
   if(inp)inp.value='';
 }
 function renderEvPreview(ctx){
-  const el=document.getElementById(ctx==='l'?'l-ev-prev':ctx==='m'?'m-ev-prev':'e-ev-prev');
+  const el=document.getElementById(ctx==='pm'?'pm-ev-prev':ctx==='l'?'l-ev-prev':ctx==='m'?'m-ev-prev':'e-ev-prev');
   if(!el)return;
   el.innerHTML=pendingEv[ctx].map(f=>`
     <div class="ev-thumb">
-      ${f.type==='image'?`<img src="${f.data}" onclick="openLb('${f.type}','${f.data.substring(0,30)+'...'}')" loading="lazy">`:`<video src="${f.data}" muted playsinline></video>`}
+      ${f.type==='image'?`<img src="${evSrc(f)}" loading="lazy">`:`<video src="${evSrc(f)}" muted playsinline></video>`}
       <button class="ev-thumb-del" onclick="removeEv('${ctx}','${f.id}')">✕</button>
     </div>`).join('');
   // Fix onclick for lightbox — passa galeria completa para navegação
@@ -2554,7 +2656,7 @@ function renderEvPreview(ctx){
     th.querySelector('img,video').onclick=()=>{
       const imgs=pendingEv[ctx].filter(x=>x.type==='image');
       const imgIdx=imgs.findIndex(x=>x.id===f.id);
-      openLb(f.type,f.data,imgs.map(x=>({type:x.type,src:x.data})),imgIdx>=0?imgIdx:0);
+      openLb(f.type,evSrc(f),imgs.map(x=>({type:x.type,src:evSrc(x)})),imgIdx>=0?imgIdx:0);
     };
   });
 }
@@ -2840,6 +2942,172 @@ function importarDados(e){
   };
   reader.readAsText(file);
   e.target.value='';
+}
+
+// ===== PROJECTOS & PORMENORES =====
+const PJ_ESPS=['Arquitectura','Estabilidade / Estruturas','Águas e Esgotos','Águas Pluviais','Electricidade','ITED (Telecomunicações)','AVAC / Climatização','Comportamento Térmico','Acústica','Gás','Segurança contra Incêndio (SCIE)','Arranjos Exteriores','Outro'];
+const PJ_ESTADOS={elab:'Em elaboração',entregue:'Entregue',revisao:'Em revisão',aprovado:'Aprovado',telas:'Telas finais'};
+let _pjView='proj';
+function pjSafeUrl(u){u=String(u||'').trim();return /^https?:\/\//i.test(u)?u:'';}
+function pjOpts(list,withAll,allLbl){return (withAll?`<option value="">${allLbl}</option>`:'')+list.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');}
+function pjFillSelect(id,html){const el=document.getElementById(id);if(!el)return;const v=el.value;el.innerHTML=html;if(v&&[...el.options].some(o=>o.value===v))el.value=v;}
+function initProjectos(){
+  if(!S.projectos)S.projectos=[];
+  if(!S.pormenores)S.pormenores=[];
+  pjFillSelect('pj-esp',pjOpts(PJ_ESPS));
+  pjFillSelect('pm-esp',pjOpts(PJ_ESPS));
+  pjFillSelect('pj-estado',Object.entries(PJ_ESTADOS).map(([k,v])=>`<option value="${k}">${v}</option>`).join(''));
+  pjFillSelect('pj-filter-esp',pjOpts(PJ_ESPS,true,'Todas as especialidades'));
+  pjFillSelect('pm-filter-esp',pjOpts(PJ_ESPS,true,'Todas as especialidades'));
+  pjFillSelect('pj-filter-estado','<option value="">Todos os estados</option>'+Object.entries(PJ_ESTADOS).map(([k,v])=>`<option value="${k}">${v}</option>`).join(''));
+  pjFillSelect('pm-plan','<option value="">— Nenhuma —</option>'+pjPlanTasks().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join(''));
+  renderProjectos();renderPormenores();
+}
+function pjSetView(v){
+  _pjView=v;
+  document.getElementById('pj-view-proj').style.display=v==='proj'?'':'none';
+  document.getElementById('pj-view-porm').style.display=v==='porm'?'':'none';
+  document.getElementById('pj-seg-proj').classList.toggle('active',v==='proj');
+  document.getElementById('pj-seg-porm').classList.toggle('active',v==='porm');
+}
+function pjShowForm(k,show){
+  const panel=document.getElementById(k+'-form-panel'),btn=document.getElementById(k+'-add-btn');
+  if(panel)panel.style.display=show?'':'none';
+  if(btn)btn.style.display=show?'none':'';
+  if(show&&panel)panel.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function pjPlanTasks(){return (S.planeamento&&S.planeamento.length)?S.planeamento:genDefaultPlan();}
+function pjVal(id){const el=document.getElementById(id);return el?el.value.trim():'';}
+function pjSet(id,v){const el=document.getElementById(id);if(el)el.value=v||'';}
+
+// --- Projectos ---
+function saveProjecto(){
+  if(_accessLevel==='viewer')return;
+  const titulo=pjVal('pj-titulo');
+  if(!titulo){alert('Preenche o título do projecto.');return;}
+  const link=pjVal('pj-link');
+  if(link&&!pjSafeUrl(link)){alert('O link tem de começar por http:// ou https://');return;}
+  const id=pjVal('pj-id');
+  const item={id:id?+id:Date.now(),esp:pjVal('pj-esp'),estado:pjVal('pj-estado'),titulo,versao:pjVal('pj-versao'),data:pjVal('pj-data'),autor:pjVal('pj-autor'),link:pjSafeUrl(link),notas:pjVal('pj-notas')};
+  if(id)S.projectos=S.projectos.map(p=>p.id===item.id?item:p);else S.projectos.push(item);
+  save();resetProjectoForm();renderProjectos();
+}
+function editProjecto(id){
+  const p=(S.projectos||[]).find(x=>x.id===id);if(!p)return;
+  pjSet('pj-id',p.id);pjSet('pj-esp',p.esp);pjSet('pj-estado',p.estado);pjSet('pj-titulo',p.titulo);pjSet('pj-versao',p.versao);
+  pjSet('pj-data',p.data);pjSet('pj-autor',p.autor);pjSet('pj-link',p.link);pjSet('pj-notas',p.notas);
+  document.getElementById('pj-form-title').textContent='Editar Projecto';
+  document.getElementById('pj-save-btn').textContent='Guardar alterações';
+  pjShowForm('pj',true);
+}
+function resetProjectoForm(){
+  ['pj-id','pj-titulo','pj-versao','pj-data','pj-autor','pj-link','pj-notas'].forEach(i=>pjSet(i,''));
+  document.getElementById('pj-form-title').textContent='Novo Projecto';
+  document.getElementById('pj-save-btn').textContent='+ Adicionar Projecto';
+  pjShowForm('pj',false);
+}
+function delProjecto(id){
+  if(_accessLevel==='viewer')return;
+  const p=(S.projectos||[]).find(x=>x.id===id);
+  if(!p||!confirm(`Apagar o projecto "${p.titulo}"?`))return;
+  S.projectos=S.projectos.filter(x=>x.id!==id);save();renderProjectos();
+}
+function renderProjectos(){
+  const el=document.getElementById('pj-list');if(!el)return;
+  const all=S.projectos||[];
+  const sum=document.getElementById('pj-summary');
+  if(sum)sum.innerHTML=all.length?Object.entries(PJ_ESTADOS).map(([k,v])=>{const n=all.filter(p=>p.estado===k).length;return n?`<span class="pj-badge pj-st-${k}">${v}: ${n}</span>`:'';}).join(''):'';
+  const fEsp=pjVal('pj-filter-esp'),fEst=pjVal('pj-filter-estado');
+  const list=all.filter(p=>(!fEsp||p.esp===fEsp)&&(!fEst||p.estado===fEst));
+  if(!all.length){el.innerHTML='<div class="empty"><i>📐</i>Ainda não há projectos registados.</div>';return;}
+  if(!list.length){el.innerHTML='<div class="empty"><i>🔍</i>Nenhum projecto com estes filtros.</div>';return;}
+  const groups=PJ_ESPS.map(e=>[e,list.filter(p=>p.esp===e)]).filter(g=>g[1].length);
+  const other=list.filter(p=>!PJ_ESPS.includes(p.esp));if(other.length)groups.push(['Sem especialidade',other]);
+  const canEdit=_accessLevel!=='viewer';
+  el.innerHTML=groups.map(([esp,items])=>`
+    <div class="pj-group">
+      <div class="pj-group-h"><span>${esc(esp)}</span><span class="chip">${items.length}</span></div>
+      ${items.sort((a,b)=>(b.data||'').localeCompare(a.data||'')).map(p=>{
+        const d=p.data?new Date(p.data+'T12:00:00').toLocaleDateString('pt-PT'):'';
+        const meta=[p.versao,d,p.autor].filter(Boolean).map(esc).join(' · ');
+        const link=pjSafeUrl(p.link);
+        return`<div class="pj-card">
+          <div class="pj-card-top">
+            <div class="pj-title">${esc(p.titulo)}</div>
+            <span class="pj-badge pj-st-${esc(p.estado)}">${esc(PJ_ESTADOS[p.estado]||p.estado||'')}</span>
+          </div>
+          ${meta?`<div class="pj-meta">${meta}</div>`:''}
+          ${p.notas?`<div class="pj-text">${esc(p.notas)}</div>`:''}
+          <div class="btn-row" style="margin-top:.6rem">
+            ${link?`<a class="btn btn-sm btn-blue" href="${esc(link)}" target="_blank" rel="noopener" style="text-decoration:none">📄 Abrir ficheiro</a>`:''}
+            ${canEdit?`<button class="btn btn-sm btn-ghost" onclick="editProjecto(${p.id})">✏️ Editar</button><button class="btn btn-sm btn-danger" onclick="delProjecto(${p.id})">✕</button>`:''}
+          </div>
+        </div>`;}).join('')}
+    </div>`).join('');
+}
+
+// --- Pormenores ---
+function savePormenor(){
+  if(_accessLevel==='viewer')return;
+  const titulo=pjVal('pm-titulo');
+  if(!titulo){alert('Preenche o título do pormenor.');return;}
+  if(pendingEv.pm.some(f=>f.uploading)&&!confirm('Ainda há imagens a carregar. Guardar na mesma? (as imagens ficam associadas quando terminarem)'))return;
+  const link=pjVal('pm-link');
+  if(link&&!pjSafeUrl(link)){alert('O link tem de começar por http:// ou https://');return;}
+  const id=pjVal('pm-id');
+  const item={id:id?+id:Date.now(),titulo,local:pjVal('pm-local'),esp:pjVal('pm-esp'),planId:pjVal('pm-plan'),link:pjSafeUrl(link),desc:pjVal('pm-desc'),mat:pjVal('pm-mat'),notas:pjVal('pm-notas'),evidencias:[...pendingEv.pm]};
+  if(id)S.pormenores=S.pormenores.map(p=>p.id===item.id?item:p);else S.pormenores.push(item);
+  save();resetPormenorForm();renderPormenores();
+}
+function editPormenor(id){
+  const p=(S.pormenores||[]).find(x=>x.id===id);if(!p)return;
+  pjSet('pm-id',p.id);pjSet('pm-titulo',p.titulo);pjSet('pm-local',p.local);pjSet('pm-esp',p.esp);pjSet('pm-plan',p.planId);
+  pjSet('pm-link',p.link);pjSet('pm-desc',p.desc);pjSet('pm-mat',p.mat);pjSet('pm-notas',p.notas);
+  pendingEv.pm=[...(p.evidencias||[])];renderEvPreview('pm');
+  document.getElementById('pm-form-title').textContent='Editar Pormenor';
+  document.getElementById('pm-save-btn').textContent='Guardar alterações';
+  pjShowForm('pm',true);
+}
+function resetPormenorForm(){
+  ['pm-id','pm-titulo','pm-local','pm-plan','pm-link','pm-desc','pm-mat','pm-notas'].forEach(i=>pjSet(i,''));
+  clearPending('pm');
+  document.getElementById('pm-form-title').textContent='Novo Pormenor Construtivo';
+  document.getElementById('pm-save-btn').textContent='+ Adicionar Pormenor';
+  pjShowForm('pm',false);
+}
+function delPormenor(id){
+  if(_accessLevel==='viewer')return;
+  const p=(S.pormenores||[]).find(x=>x.id===id);
+  if(!p||!confirm(`Apagar o pormenor "${p.titulo}"?`))return;
+  S.pormenores=S.pormenores.filter(x=>x.id!==id);save();renderPormenores();
+}
+function renderPormenores(){
+  const el=document.getElementById('pm-list');if(!el)return;
+  const all=S.pormenores||[];
+  if(!all.length){el.innerHTML='<div class="empty"><i>🧱</i>Ainda não há pormenores construtivos registados.</div>';return;}
+  const q=pjVal('pm-search').toLowerCase(),fEsp=pjVal('pm-filter-esp');
+  const list=all.filter(p=>(!fEsp||p.esp===fEsp)&&(!q||[p.titulo,p.local,p.desc,p.mat,p.notas].join(' ').toLowerCase().includes(q)));
+  if(!list.length){el.innerHTML='<div class="empty"><i>🔍</i>Nenhum pormenor encontrado.</div>';return;}
+  const canEdit=_accessLevel!=='viewer';
+  el.innerHTML=list.slice().sort((a,b)=>b.id-a.id).map(p=>{
+    const task=p.planId?pjPlanTasks().find(t=>t.id===p.planId):null;
+    const meta=[p.local,p.esp,task?'🗓 '+task.name:''].filter(Boolean).map(esc).join(' · ');
+    const link=pjSafeUrl(p.link);
+    return`<div class="pj-card">
+      <div class="pj-title">${esc(p.titulo)}</div>
+      ${meta?`<div class="pj-meta">${meta}</div>`:''}
+      ${p.desc?`<div class="pj-label">Solução construtiva</div><div class="pj-text" style="margin-top:.2rem">${esc(p.desc)}</div>`:''}
+      ${p.mat?`<div class="pj-label">Materiais</div><div class="pj-text" style="margin-top:.2rem">${esc(p.mat)}</div>`:''}
+      ${p.notas?`<div class="pj-label">Notas de obra</div><div class="pj-text" style="margin-top:.2rem">${esc(p.notas)}</div>`:''}
+      ${p.evidencias&&p.evidencias.length?`<div class="ev-grid" id="evg-pm-${p.id}" style="margin-top:.6rem"></div>`:''}
+      <div class="btn-row" style="margin-top:.6rem">
+        ${link?`<a class="btn btn-sm btn-blue" href="${esc(link)}" target="_blank" rel="noopener" style="text-decoration:none">📄 Abrir desenho</a>`:''}
+        ${canEdit?`<button class="btn btn-sm btn-ghost" onclick="editPormenor(${p.id})">✏️ Editar</button><button class="btn btn-sm btn-danger" onclick="delPormenor(${p.id})">✕</button>`:''}
+      </div>
+    </div>`;}).join('');
+  list.forEach(p=>{
+    if(p.evidencias&&p.evidencias.length){const g=document.getElementById('evg-pm-'+p.id);if(g)renderEvGridFixed(p.evidencias,g);}
+  });
 }
 
 // ===== AUTH =====
